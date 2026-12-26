@@ -1,5 +1,5 @@
+import { getCatalog, isBodyId } from "./catalogs";
 import { isClientToken, validateDisplayName } from "./names";
-import { MOON_CATALOG } from "./moon";
 import { hashString } from "./rng";
 import { buildRoundView, isDifficulty, pickClassicLandmarks, type RoundView } from "./rounds";
 import { scoreGuess } from "./verify";
@@ -9,6 +9,7 @@ import {
   PLAYER_COLORS,
   ROOM_PLAYER_MAX,
   ROOM_PLAYER_MIN,
+  type BodyId,
   type Difficulty,
   type GuessPoint,
   type Landmark,
@@ -41,6 +42,7 @@ export type RoomRoundResult = {
 export type RoomState = {
   code: string;
   hostId: string;
+  bodyId: BodyId;
   difficulty: Difficulty;
   timerSeconds: MultiplayerTimer;
   phase: RoomPhase;
@@ -75,6 +77,7 @@ export type PublicRoomState = {
   code: string;
   hostId: string;
   youId: string | null;
+  bodyId: BodyId;
   difficulty: Difficulty;
   timerSeconds: MultiplayerTimer;
   phase: RoomPhase;
@@ -103,12 +106,14 @@ export function createRoomState(opts: {
   hostId: string;
   clientToken: string;
   displayName: string;
+  bodyId?: BodyId;
   difficulty: Difficulty;
   timerSeconds: MultiplayerTimer;
 }): RoomState {
   return {
     code: opts.code,
     hostId: opts.hostId,
+    bodyId: opts.bodyId ?? "moon",
     difficulty: opts.difficulty,
     timerSeconds: opts.timerSeconds,
     phase: "lobby",
@@ -223,12 +228,13 @@ export function startMatch(
     return { ok: false, error: "Need at least one connected player to start." };
   }
 
+  const catalog = getCatalog(state.bodyId ?? "moon");
   const seed = hashString(`astroguesser:room:${state.code}:${matchId}`);
   state.matchId = matchId;
-  state.landmarks = pickClassicLandmarks(MOON_CATALOG, state.difficulty, seed);
+  state.landmarks = pickClassicLandmarks(catalog, state.difficulty, seed);
   state.views = state.landmarks.map((landmark, index) =>
     buildRoundView(
-      MOON_CATALOG,
+      catalog,
       landmark,
       state.difficulty,
       hashString(`astroguesser:room-view:${state.code}:${matchId}:${index}`),
@@ -277,7 +283,7 @@ export function maybeEndRound(state: RoomState, now: number): boolean {
   if (!landmark) return false;
   const target = { lon: landmark.lon, lat: landmark.lat };
   state.lastResults = state.players.map((player) => {
-    const scored = scoreGuess(player.guess, target);
+    const scored = scoreGuess(player.guess, target, state.bodyId ?? "moon");
     player.score += scored.score;
     player.locked = true;
     return {
@@ -349,6 +355,7 @@ export function publicRoomState(state: RoomState, youId: string | null, now: num
     code: state.code,
     hostId: state.hostId,
     youId,
+    bodyId: state.bodyId ?? "moon",
     difficulty: state.difficulty,
     timerSeconds: state.timerSeconds,
     phase: state.phase,
@@ -387,6 +394,7 @@ export function parseCreateRoomBody(body: unknown):
       ok: true;
       displayName: string;
       clientToken: string;
+      bodyId: BodyId;
       difficulty: Difficulty;
       timerSeconds: MultiplayerTimer;
     }
@@ -396,6 +404,8 @@ export function parseCreateRoomBody(body: unknown):
   const name = validateDisplayName(data.displayName);
   if (!name.ok) return name;
   if (!isClientToken(data.clientToken)) return { ok: false, error: "Missing or invalid client token." };
+  const bodyId = data.bodyId === undefined ? "moon" : data.bodyId;
+  if (!isBodyId(bodyId)) return { ok: false, error: "Body must be moon or mars." };
   if (!isDifficulty(data.difficulty)) return { ok: false, error: "Difficulty must be easy, medium, or hard." };
   if (!isMultiplayerTimer(data.timerSeconds)) {
     return { ok: false, error: "Timer must be 30, 60, or 90 seconds." };
@@ -404,6 +414,7 @@ export function parseCreateRoomBody(body: unknown):
     ok: true,
     displayName: name.name,
     clientToken: data.clientToken,
+    bodyId,
     difficulty: data.difficulty,
     timerSeconds: data.timerSeconds,
   };

@@ -78,6 +78,7 @@ export class MultiplayerRoom extends DurableObject<Env> {
       hostId,
       clientToken: parsed.clientToken,
       displayName: parsed.displayName,
+      bodyId: parsed.bodyId,
       difficulty: parsed.difficulty,
       timerSeconds: parsed.timerSeconds,
     });
@@ -94,6 +95,7 @@ export class MultiplayerRoom extends DurableObject<Env> {
         code: state.code,
         phase: state.phase,
         players: state.players.length,
+        bodyId: state.bodyId ?? "moon",
         difficulty: state.difficulty,
         timerSeconds: state.timerSeconds,
       });

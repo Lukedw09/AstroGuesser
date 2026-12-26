@@ -7,5 +7,8 @@ export * from "./daily";
 export * from "./names";
 export * from "./verify";
 export * from "./moon";
+export * from "./mars";
+export * from "./catalogs";
 export * from "./room";
 export { MOON_LANDMARKS } from "./moon-landmarks";
+export { MARS_LANDMARKS } from "./mars-landmarks";

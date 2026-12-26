@@ -16,6 +16,7 @@ function lobby() {
     hostId: "host-1",
     clientToken: "host-token-1",
     displayName: "Host",
+    bodyId: "moon",
     difficulty: "easy",
     timerSeconds: 30,
   });
@@ -92,5 +93,28 @@ describe("multiplayer room logic", () => {
     const again = playAgain(state, "host-1");
     expect(again.ok).toBe(true);
     expect(state.phase).toBe("lobby");
+  });
+
+  it("starts a Mars match from the Mars catalog", () => {
+    const state = createRoomState({
+      code: "MARS1",
+      hostId: "host-1",
+      clientToken: "host-token-1",
+      displayName: "Host",
+      bodyId: "mars",
+      difficulty: "easy",
+      timerSeconds: 30,
+    });
+    joinRoom(state, { playerId: "x", clientToken: "host-token-1", displayName: "Host" });
+    const started = startMatch(state, "host-1", 1_000, "match-mars");
+    expect(started.ok).toBe(true);
+    expect(state.bodyId).toBe("mars");
+    expect(state.landmarks).toHaveLength(5);
+    expect(state.landmarks.every((landmark) => landmark.bodyId === "mars")).toBe(true);
+    const target = state.landmarks[0]!;
+    lockGuess(state, "host-1", { lon: target.lon, lat: target.lat }, 2_000);
+    expect(state.phase).toBe("reveal");
+    expect(state.lastResults[0]?.score).toBe(5000);
+    expect(publicRoomState(state, "host-1", 2_000).bodyId).toBe("mars");
   });
 });

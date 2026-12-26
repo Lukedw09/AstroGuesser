@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MARS } from "../src/bodies/mars";
 import { MOON } from "../src/bodies/moon";
 import { landmarksForDifficulty } from "../src/engine/rounds";
 import { tileIndexForLonLat } from "../src/engine/tiles";
@@ -40,5 +41,53 @@ describe("dataset coordinate validity", () => {
     const copernicus = tileIndexForLonLat(-20.08, 9.62, MOON.tileLayer, 3);
     expect(copernicus.col).toBe(7);
     expect(copernicus.row).toBe(3);
+  });
+});
+
+describe("mars dataset", () => {
+  it("keeps every landmark on the Martian globe", () => {
+    const ids = new Set<string>();
+    for (const landmark of MARS.landmarks) {
+      expect(landmark.bodyId).toBe("mars");
+      expect(landmark.lat).toBeGreaterThanOrEqual(-90);
+      expect(landmark.lat).toBeLessThanOrEqual(90);
+      expect(landmark.lon).toBeGreaterThanOrEqual(-180);
+      expect(landmark.lon).toBeLessThanOrEqual(180);
+      expect(landmark.fact.length).toBeGreaterThan(20);
+      expect(ids.has(landmark.id)).toBe(false);
+      ids.add(landmark.id);
+    }
+  });
+
+  it("includes the famous easy landmarks and grows with difficulty", () => {
+    const easy = landmarksForDifficulty(MARS, "easy");
+    const medium = landmarksForDifficulty(MARS, "medium");
+    const hard = landmarksForDifficulty(MARS, "hard");
+    expect(easy.length).toBeGreaterThanOrEqual(20);
+    expect(medium.length).toBeGreaterThan(easy.length);
+    expect(hard.length).toBeGreaterThan(medium.length);
+    for (const id of [
+      "olympus-mons",
+      "valles-marineris",
+      "jezero",
+      "gale",
+      "hellas",
+      "syrtis-major",
+      "arsia-mons",
+      "pavonis-mons",
+      "ascraeus-mons",
+      "argyre",
+      "elysium-mons",
+    ]) {
+      expect(easy.some((landmark) => landmark.id === id)).toBe(true);
+    }
+  });
+
+  it("maps Olympus Mons onto the Mars Trek tile grid", () => {
+    const olympus = tileIndexForLonLat(-133.8, 18.65, MARS.tileLayer, 3);
+    expect(olympus.cols).toBe(16);
+    expect(olympus.rows).toBe(8);
+    expect(olympus.col).toBeGreaterThanOrEqual(0);
+    expect(olympus.row).toBeGreaterThanOrEqual(0);
   });
 });

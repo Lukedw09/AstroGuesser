@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MARS } from "../src/bodies/mars";
 import { MOON } from "../src/bodies/moon";
 import { dailyLandmarks, dailySeed, utcDateStamp } from "../src/engine/daily";
 
@@ -21,5 +22,14 @@ describe("deterministic daily seeding", () => {
     const a = dailyLandmarks(MOON, "2026-12-25").map((l) => l.id).join(",");
     const b = dailyLandmarks(MOON, "2026-12-26").map((l) => l.id).join(",");
     expect(a).not.toBe(b);
+  });
+
+  it("seeds Moon and Mars dailies independently", () => {
+    expect(dailySeed("moon", "2026-12-25")).not.toBe(dailySeed("mars", "2026-12-25"));
+    const moon = dailyLandmarks(MOON, "2026-12-25").map((l) => l.id);
+    const mars = dailyLandmarks(MARS, "2026-12-25").map((l) => l.id);
+    expect(mars).toHaveLength(5);
+    expect(moon).not.toEqual(mars);
+    expect(mars.every((id) => MARS.landmarks.some((landmark) => landmark.id === id))).toBe(true);
   });
 });

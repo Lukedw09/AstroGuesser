@@ -18,6 +18,12 @@ describe("lunar haversine", () => {
     expect(km).toBeCloseTo(Math.PI * R, 5);
   });
 
+  it("scales one equatorial degree with Mars radius", () => {
+    const marsR = 3389.5;
+    const km = haversineKm({ lon: 0, lat: 0 }, { lon: 1, lat: 0 }, marsR);
+    expect(km).toBeCloseTo((Math.PI / 180) * marsR, 6);
+  });
+
   it("is symmetric and handles antimeridian wrap", () => {
     const a = { lon: 179, lat: 10 };
     const b = { lon: -179, lat: 10 };

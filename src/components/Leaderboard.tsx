@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { fetchLeaderboard, type LeaderboardEntry } from "../api/client";
+import type { BodyId } from "../bodies/types";
 import { recentUtcDates } from "../engine/daily";
 import { formatScore } from "../engine/geo";
 
 type Props = {
   today: string;
+  bodyId: BodyId;
   displayName: string;
   highlightScore?: number | null;
   onClose?: () => void;
 };
 
-export function Leaderboard({ today, displayName, highlightScore, onClose }: Props) {
+export function Leaderboard({ today, bodyId, displayName, highlightScore, onClose }: Props) {
   const dates = recentUtcDates(today, 7);
   const [date, setDate] = useState(today);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -20,7 +22,7 @@ export function Leaderboard({ today, displayName, highlightScore, onClose }: Pro
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchLeaderboard(date).then((result) => {
+    fetchLeaderboard(date, bodyId).then((result) => {
       if (cancelled) return;
       setLoading(false);
       if (!result.ok) {
@@ -34,13 +36,13 @@ export function Leaderboard({ today, displayName, highlightScore, onClose }: Pro
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [bodyId, date]);
 
   return (
     <section className="panel leaderboard" data-testid="leaderboard">
       <div className="panel-head">
         <div>
-          <p className="kicker">Daily leaderboard</p>
+          <p className="kicker">Daily leaderboard · {bodyId === "mars" ? "Mars" : "Moon"}</p>
           <h2>UTC {date}</h2>
         </div>
         {onClose && (

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MARS_CATALOG } from "../shared/mars";
 import { dailyLandmarks } from "../shared/daily";
 import { MOON_CATALOG } from "../shared/moon";
 import { verifyDailyGuesses } from "../shared/verify";
@@ -44,5 +45,16 @@ describe("server-side daily score verification", () => {
     if (!verified.ok) return;
     expect(verified.result.total).toBeLessThan(25000);
     expect(verified.result.total).toBeGreaterThanOrEqual(0);
+  });
+
+  it("verifies a perfect Mars daily with Mars radius and scoring", () => {
+    const dateStamp = "2026-12-26";
+    const landmarks = dailyLandmarks(MARS_CATALOG, dateStamp, "medium");
+    const guesses = landmarks.map((landmark) => ({ lon: landmark.lon, lat: landmark.lat }));
+    const verified = verifyDailyGuesses(dateStamp, guesses, "mars");
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.result.total).toBe(25000);
+    expect(landmarks.every((landmark) => landmark.bodyId === "mars")).toBe(true);
   });
 });
