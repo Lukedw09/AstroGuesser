@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MARS } from "../src/bodies/mars";
 import { MOON } from "../src/bodies/moon";
 import { scoreDistance } from "../src/engine/scoring";
 
@@ -28,5 +29,20 @@ describe("0-5000 scoring curve", () => {
       expect(score).toBeLessThanOrEqual(prev);
       prev = score;
     }
+  });
+});
+
+describe("mars scoring curve", () => {
+  it("scales the full-score radius with Mars mean radius", () => {
+    expect(MARS.meanRadiusKm).toBe(3389.5);
+    expect(MARS.fullScoreKm).toBe(49);
+    expect(scoreDistance(0, MARS)).toBe(5000);
+    expect(scoreDistance(49, MARS)).toBe(5000);
+    expect(scoreDistance(50, MARS)).toBeLessThan(5000);
+  });
+
+  it("uses a longer decay length than the Moon", () => {
+    expect(MARS.scoreDecayKm).toBeGreaterThan(MOON.scoreDecayKm);
+    expect(scoreDistance(400, MARS)).toBeGreaterThan(scoreDistance(400, MOON));
   });
 });

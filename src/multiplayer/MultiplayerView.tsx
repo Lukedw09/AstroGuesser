@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { BodyConfig, LonLat } from "../bodies/types";
+import { getBody } from "../bodies";
+import type { LonLat } from "../bodies/types";
 import { connectRoomSocket } from "../api/client";
 import { formatKm, formatScore, greatCircleSegments } from "../engine/geo";
 import { LunarMap, type MapMarker } from "../map/LunarMap";
 import type { PublicRoomState } from "../../shared/room";
 
 type Props = {
-  body: BodyConfig;
   code: string;
   displayName: string;
   clientToken: string;
   onLeave: () => void;
+  onHowToPlay?: () => void;
 };
 
-export function MultiplayerView({ body, code, displayName, clientToken, onLeave }: Props) {
+export function MultiplayerView({ code, displayName, clientToken, onLeave, onHowToPlay }: Props) {
   const [room, setRoom] = useState<PublicRoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guess, setGuess] = useState<LonLat | null>(null);
@@ -127,6 +128,7 @@ export function MultiplayerView({ body, code, displayName, clientToken, onLeave 
     : [];
 
   const standings = [...(room?.players ?? [])].sort((a, b) => b.score - a.score);
+  const body = getBody(room?.bodyId ?? "moon");
 
   if (!room) {
     return (
@@ -148,7 +150,7 @@ export function MultiplayerView({ body, code, displayName, clientToken, onLeave 
           <p className="kicker">Room lobby</p>
           <h1 data-testid="mp-code">{room.code}</h1>
           <p className="muted">
-            {room.difficulty} · {room.timerSeconds}s rounds · {room.players.length} player
+            {body.name} · {room.difficulty} · {room.timerSeconds}s rounds · {room.players.length} player
             {room.players.length === 1 ? "" : "s"}
           </p>
           <div className="summary-actions">
@@ -185,6 +187,11 @@ export function MultiplayerView({ body, code, displayName, clientToken, onLeave 
           <header className="hud">
             <div className="hud-brand">
               <span>Room {room.code}</span>
+              {onHowToPlay && (
+                <button type="button" className="help-btn" onClick={onHowToPlay} aria-label="How to play">
+                  ?
+                </button>
+              )}
             </div>
             <div className="hud-metrics">
               <div>
@@ -252,7 +259,7 @@ export function MultiplayerView({ body, code, displayName, clientToken, onLeave 
                   setGuess(point);
                   send({ type: "guess", lon: point.lon, lat: point.lat });
                 }}
-                ariaLabel="Unlabeled lunar map for placing a guess"
+                ariaLabel={`Unlabeled ${body.name} map for placing a guess`}
                 testId="guess-canvas"
               />
             </div>

@@ -75,6 +75,9 @@ const browser = await chromium.launch({
 const home = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 await home.goto(BASE, { waitUntil: "networkidle" });
 await home.getByTestId("start-screen").waitFor();
+if (await home.getByTestId("how-to-play").count()) {
+  await home.getByTestId("how-to-play-got-it").click();
+}
 await home.getByTestId("display-name").fill("LunaHost");
 await home.getByTestId("save-name").click();
 await home.waitForTimeout(400);
@@ -93,6 +96,9 @@ const guestContext = await browser.newContext({ viewport: { width: 1280, height:
 const host = await hostContext.newPage();
 const guest = await guestContext.newPage();
 await host.goto(BASE, { waitUntil: "networkidle" });
+if (await host.getByTestId("how-to-play").count()) {
+  await host.getByTestId("how-to-play-got-it").click();
+}
 await host.getByTestId("display-name").fill("LunaHost");
 await host.getByTestId("save-name").click();
 await host.getByTestId("mp-difficulty-easy").click();
@@ -103,6 +109,9 @@ const code = (await host.getByTestId("mp-code").innerText()).trim();
 if (!/^[A-Z0-9]{4,6}$/.test(code)) fail(`Bad room code ${code}`);
 
 await guest.goto(`${BASE}?room=${code}`, { waitUntil: "networkidle" });
+if (await guest.getByTestId("how-to-play").count()) {
+  await guest.getByTestId("how-to-play-got-it").click();
+}
 await guest.getByTestId("display-name").fill("OrbitGuest");
 await guest.getByTestId("save-name").click();
 await guest.getByTestId("mp-lobby").waitFor({ timeout: 15000 });

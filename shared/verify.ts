@@ -1,8 +1,8 @@
+import { getCatalog, isBodyId } from "./catalogs";
 import { dailyLandmarks } from "./daily";
 import { haversineKm } from "./geo";
-import { MOON_CATALOG } from "./moon";
 import { scoreDistance } from "./scoring";
-import type { DailyScoreResult, GuessPoint, LonLat, RoundScore } from "./types";
+import type { BodyId, DailyScoreResult, GuessPoint, LonLat, RoundScore } from "./types";
 
 export function isLonLat(value: unknown): value is LonLat {
   if (!value || typeof value !== "object") return false;
@@ -25,11 +25,16 @@ export function parseGuess(value: unknown): GuessPoint | undefined {
   return undefined;
 }
 
-export function scoreGuess(guess: GuessPoint, target: LonLat): RoundScore {
+export function parseBodyId(value: unknown): BodyId {
+  return isBodyId(value) ? value : "moon";
+}
+
+export function scoreGuess(guess: GuessPoint, target: LonLat, bodyId: BodyId = "moon"): RoundScore {
+  const catalog = getCatalog(bodyId);
   const distanceKm = guess
-    ? haversineKm(guess, target, MOON_CATALOG.meanRadiusKm)
-    : Math.PI * MOON_CATALOG.meanRadiusKm;
-  const score = guess ? scoreDistance(distanceKm, MOON_CATALOG) : 0;
+    ? haversineKm(guess, target, catalog.meanRadiusKm)
+    : Math.PI * catalog.meanRadiusKm;
+  const score = guess ? scoreDistance(distanceKm, catalog) : 0;
   return {
     landmarkId: "",
     guess,
@@ -41,11 +46,13 @@ export function scoreGuess(guess: GuessPoint, target: LonLat): RoundScore {
 export function verifyDailyGuesses(
   dateStamp: string,
   guesses: unknown,
+  bodyId: BodyId = "moon",
 ): { ok: true; result: DailyScoreResult } | { ok: false; error: string } {
   if (!Array.isArray(guesses)) {
     return { ok: false, error: "Guesses must be an array of five round pins." };
   }
-  const landmarks = dailyLandmarks(MOON_CATALOG, dateStamp, "medium");
+  const catalog = getCatalog(bodyId);
+  const landmarks = dailyLandmarks(catalog, dateStamp, "medium");
   if (guesses.length !== landmarks.length) {
     return { ok: false, error: `Expected ${landmarks.length} daily guesses.` };
   }
@@ -57,7 +64,7 @@ export function verifyDailyGuesses(
       return { ok: false, error: `Round ${i + 1} guess is invalid.` };
     }
     const landmark = landmarks[i]!;
-    const scored = scoreGuess(parsed, { lon: landmark.lon, lat: landmark.lat });
+    const scored = scoreGuess(parsed, { lon: landmark.lon, lat: landmark.lat }, catalog.id);
     rounds.push({ ...scored, landmarkId: landmark.id });
   }
 
@@ -68,7 +75,7 @@ export function verifyDailyGuesses(
       dateStamp,
       rounds,
       total,
-      maxTotal: MOON_CATALOG.maxRoundScore * MOON_CATALOG.roundsPerGame,
+      maxTotal: catalog.maxRoundScore * catalog.roundsPerGame,
     },
   };
 }

@@ -70,18 +70,115 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   gap: 14px;
 }
+.help-btn, .icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--teal-edge);
+  background: transparent;
+  color: var(--muted);
+  line-height: 1;
+}
+.brand .help-btn { margin-left: auto; }
+.body-select {
+  grid-template-columns: 1fr 1fr;
+  margin: 16px 0 0;
+}
+.body-select .choice {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+}
+.body-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: 0 0 auto;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 7, 11, 0.72);
+  backdrop-filter: blur(8px);
+}
+.modal-card {
+  width: min(720px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 18px 16px 16px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.modal-card h2 { margin: 0; font-size: 22px; }
+.how-to-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 14px 0 10px;
+  padding: 0;
+}
+.how-to-strip img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: #05070b;
+}
+.how-to-strip span {
+  display: block;
+  margin-top: 6px;
+  color: var(--cream);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.how-to-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.modal-card .primary { width: 100%; }
 .brand h1 {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 40px;
   font-weight: 650;
   letter-spacing: 0.01em;
 }
-.lede, .muted, .credit, .meta, .fact {
+.muted, .credit, .meta, .fact {
   color: var(--muted);
   line-height: 1.45;
 }
-.lede { font-size: 16px; }
 .credit, .meta { font-size: 12px; }
+.credit { margin: 16px 0 0; }
+.panel .kicker + .kicker { margin-top: 12px; }
+.panel .kicker + .summary-actions,
+.panel .kicker + .choice-row { margin-top: 10px; }
 
 .panel {
   margin-top: 18px;
@@ -238,16 +335,6 @@ input, select {
   height: 100%;
   touch-action: none;
 }
-.viewport-hint {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  padding: 6px 8px;
-  background: rgba(5, 7, 11, 0.72);
-  border: 1px solid var(--hairline);
-  color: var(--cream);
-  font-size: 12px;
-}
 
 .minimap {
   position: absolute;
@@ -330,5 +417,11 @@ input, select {
   .reveal-card { border-left: 0; border-top: 1px solid var(--hairline); }
   .minimap { left: 12px; right: 12px; width: auto; }
   .minimap.expanded { width: auto; }
-  .viewport-hint { right: 12px; bottom: 210px; }
+  .how-to-strip { grid-template-columns: 1fr; }
+  .how-to-strip img {
+    height: 132px;
+    aspect-ratio: auto;
+    object-fit: contain;
+  }
+  .modal-card { width: min(420px, 100%); }
 }

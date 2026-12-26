@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_BODY_ID, getBody } from "./bodies";
-import type { Difficulty, Landmark, LonLat } from "./bodies/types";
+import { getBody, PLAYABLE_BODIES } from "./bodies";
+import type { BodyId, Difficulty, Landmark, LonLat } from "./bodies/types";
 import { checkApiHealth, createRoom, lookupRoom, submitDailyScore } from "./api/client";
+import { BodyIcon } from "./components/BodyIcon";
+import { HowToPlay } from "./components/HowToPlay";
 import { Leaderboard } from "./components/Leaderboard";
 import { Starfield } from "./components/Starfield";
+import { loadBodyId, saveBodyId } from "./engine/bodyPref";
+import { shouldShowHowToPlay } from "./engine/howto";
 import { dailyLandmarks, dailyViewSeed, utcDateStamp } from "./engine/daily";
 import { formatKm, formatScore, greatCircleSegments, haversineKm } from "./engine/geo";
 import { loadClientToken, loadDisplayName, saveDisplayName } from "./engine/identity";
@@ -36,6 +40,7 @@ type RoundResult = {
 
 type Session = {
   mode: GameMode;
+  bodyId: BodyId;
   difficulty: Difficulty;
   timer: TimerChoice;
   dateStamp: string;
@@ -44,6 +49,17 @@ type Session = {
   results: RoundResult[];
   roundIndex: number;
 };
+
+function difficultyHint(bodyId: BodyId, level: Difficulty): string {
+  if (bodyId === "mars") {
+    if (level === "easy") return "Famous landmarks";
+    if (level === "medium") return "Major regions";
+    return "Full planet";
+  }
+  if (level === "easy") return "Famous landmarks";
+  if (level === "medium") return "Near side";
+  return "Whole Moon";
+}
 
 const TIMER_OPTIONS: { value: TimerChoice; label: string }[] = [
   { value: 0, label: "Off" },
@@ -70,8 +86,13 @@ function roomFromUrl(): string {
 }
 
 export function App() {
-  const body = getBody(DEFAULT_BODY_ID);
+  const [bodyId, setBodyId] = useState<BodyId>(() =>
+    typeof localStorage === "undefined" ? "moon" : loadBodyId(),
+  );
   const [screen, setScreen] = useState<Screen>(() => (roomFromUrl() ? "multiplayer" : "start"));
+  const [howToOpen, setHowToOpen] = useState(() =>
+    typeof localStorage === "undefined" ? true : shouldShowHowToPlay(),
+  );
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [timer, setTimer] = useState<TimerChoice>(0);
   const [mpDifficulty, setMpDifficulty] = useState<Difficulty>("medium");
@@ -81,7 +102,7 @@ export function App() {
   const [stats, setStats] = useState<PersistedStats>(() =>
     typeof localStorage === "undefined"
       ? { bestClassic: {}, bestDaily: 0, daily: null, streak: 0, lastDailyDate: null }
-      : loadStats(),
+      : loadStats(typeof localStorage === "undefined" ? "moon" : loadBodyId()),
   );
   const [session, setSession] = useState<Session | null>(null);
   const [guess, setGuess] = useState<LonLat | null>(null);
@@ -104,7 +125,10 @@ export function App() {
   const submitGuessRef = useRef<(forcedGuess?: LonLat | null) => void>(() => {});
   guessRef.current = guess;
   const dateStamp = utcDateStamp();
-  const todayDaily = dailyCompletedToday(dateStamp);
+  const todayDaily = dailyCompletedToday(dateStamp, bodyId);
+  const body = getBody(
+    screen === "play" || screen === "reveal" || screen === "summary" ? (session?.bodyId ?? bodyId) : bodyId,
+  );
 
   const round = session?.landmarks[session.roundIndex] ?? null;
   const view = session?.views[session.roundIndex] ?? null;
@@ -112,6 +136,12 @@ export function App() {
   const totalScore = session?.results.reduce((sum, r) => sum + r.score, 0) ?? 0;
   const maxTotal = body.maxRoundScore * body.roundsPerGame;
   const playing = screen === "play" || screen === "reveal" || screen === "multiplayer";
+
+  const chooseBody = (next: BodyId) => {
+    setBodyId(next);
+    saveBodyId(next);
+    setStats(loadStats(next));
+  };
 
   useEffect(() => {
     checkApiHealth().then(setApiOnline);
@@ -142,12 +172,13 @@ export function App() {
           landmark,
           chosenDifficulty,
           mode === "daily"
-            ? dailyViewSeed(dateStamp, index)
-            : hashString(`classic-view:${landmark.id}:${index}:${Date.now()}`),
+            ? dailyViewSeed(dateStamp, index, body.id)
+            : hashString(`classic-view:${body.id}:${landmark.id}:${index}:${Date.now()}`),
         ),
       );
       const next: Session = {
         mode,
+        bodyId: body.id,
         difficulty: chosenDifficulty,
         timer,
         dateStamp,
@@ -199,6 +230,7 @@ export function App() {
         dateStamp: finished.dateStamp,
         displayName: name,
         clientToken,
+        bodyId: finished.bodyId,
         guesses: finished.results.map((entry) => entry.guess),
       });
       if (result.ok) {
@@ -225,8 +257,8 @@ export function App() {
       const total = session.results.reduce((sum, r) => sum + r.score, 0);
       const nextStats =
         session.mode === "daily"
-          ? recordDailyScore(session.dateStamp, total)
-          : recordClassicScore(session.difficulty, total);
+          ? recordDailyScore(session.dateStamp, total, session.bodyId)
+          : recordClassicScore(session.difficulty, total, session.bodyId);
       setStats(nextStats);
       setScreen("summary");
       if (session.mode === "daily") {
@@ -277,7 +309,7 @@ export function App() {
   const shareText = useMemo(() => {
     if (!session) return "";
     return buildShareText({
-      title: session.mode === "daily" ? "Daily" : "Classic",
+      title: `${session.bodyId === "mars" ? "Mars" : "Moon"} ${session.mode === "daily" ? "Daily" : "Classic"}`,
       dateStamp: session.mode === "daily" ? session.dateStamp : undefined,
       difficulty: session.difficulty,
       rounds: session.results,
@@ -319,6 +351,7 @@ export function App() {
     const created = await createRoom({
       displayName: name,
       clientToken,
+      bodyId,
       difficulty: mpDifficulty,
       timerSeconds: mpTimer,
     });
@@ -392,13 +425,14 @@ export function App() {
   return (
     <div className="app" data-screen={screen} data-testid="app">
       <Starfield dimmed={playing} />
+      <HowToPlay open={howToOpen} onClose={() => setHowToOpen(false)} />
       {screen === "multiplayer" && roomCode && displayName && (
         <MultiplayerView
-          body={body}
           code={roomCode}
           displayName={displayName}
           clientToken={clientToken}
           onLeave={leaveRoom}
+          onHowToPlay={() => setHowToOpen(true)}
         />
       )}
       {screen === "multiplayer" && roomCode && !displayName && (
@@ -434,14 +468,34 @@ export function App() {
           <div className="brand">
             <Logo />
             <div>
-              <p className="kicker">Orbital imagery game</p>
               <h1>AstroGuesser</h1>
             </div>
+            <button
+              type="button"
+              className="help-btn"
+              onClick={() => setHowToOpen(true)}
+              aria-label="How to play"
+              data-testid="open-how-to-play"
+            >
+              ?
+            </button>
           </div>
-          <p className="lede">
-            Study a bounded crop of real LRO Wide Angle Camera mosaics, then drop a pin on the unlabeled
-            lunar map. Moon only in v1 — the engine is ready for later worlds.
-          </p>
+
+          <div className="choice-row compact body-select" role="group" aria-label="World">
+            {PLAYABLE_BODIES.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={bodyId === id ? "choice on" : "choice"}
+                aria-pressed={bodyId === id}
+                onClick={() => chooseBody(id)}
+                data-testid={`body-${id}`}
+              >
+                <BodyIcon bodyId={id} />
+                {id === "mars" ? "Mars" : "Moon"}
+              </button>
+            ))}
+          </div>
 
           <section className="panel" data-testid="identity-panel">
             <p className="kicker">Display name</p>
@@ -459,7 +513,6 @@ export function App() {
             </div>
             {nameError && <p className="status-warn">{nameError}</p>}
             <p className="meta">
-              Saved on this device only. No email or login.{" "}
               {apiOnline === false
                 ? "Leaderboard and rooms are offline — Classic and Daily still play."
                 : apiOnline
@@ -481,11 +534,7 @@ export function App() {
                   data-testid={`difficulty-${level}`}
                 >
                   <strong>{level}</strong>
-                  <span>
-                    {level === "easy" && "Famous landmarks"}
-                    {level === "medium" && "Near side"}
-                    {level === "hard" && "Whole Moon"}
-                  </span>
+                  <span>{difficultyHint(bodyId, level)}</span>
                 </button>
               ))}
             </div>
@@ -514,7 +563,6 @@ export function App() {
 
           <section className="panel">
             <p className="kicker">Daily challenge · UTC {dateStamp}</p>
-            <p className="muted">Same five near-side rounds for every player today. Medium crop.</p>
             <div className="summary-actions">
               <button type="button" className="primary" onClick={() => startGame("daily")} data-testid="start-daily">
                 {todayDaily ? "Replay daily" : "Play daily"}
@@ -536,7 +584,6 @@ export function App() {
 
           <section className="panel" data-testid="mp-panel">
             <p className="kicker">Live multiplayer</p>
-            <p className="muted">Create a room or join with a short code. Same crop, shared timer, 5 rounds.</p>
             <p className="kicker">Room difficulty</p>
             <div className="choice-row" role="group" aria-label="Multiplayer difficulty">
               {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
@@ -589,9 +636,7 @@ export function App() {
             )}
           </section>
 
-          <p className="credit">
-            Imagery: {body.tileLayer.attribution}. Distances use a mean lunar radius of {body.meanRadiusKm} km.
-          </p>
+          <p className="credit">Imagery: {body.tileLayer.attribution}.</p>
         </main>
       )}
 
@@ -600,6 +645,7 @@ export function App() {
           {boardNote && <p className="status-ok">{boardNote}</p>}
           <Leaderboard
             today={dateStamp}
+            bodyId={session?.mode === "daily" ? session.bodyId : bodyId}
             displayName={displayName}
             highlightScore={boardScore}
             onClose={() => setScreen(session?.mode === "daily" && session.results.length === 5 ? "summary" : "start")}
@@ -613,6 +659,15 @@ export function App() {
             <div className="hud-brand">
               <Logo />
               <span>AstroGuesser</span>
+              <button
+                type="button"
+                className="help-btn"
+                onClick={() => setHowToOpen(true)}
+                aria-label="How to play"
+                data-testid="open-how-to-play"
+              >
+                ?
+              </button>
             </div>
             <div className="hud-metrics">
               <div>
@@ -658,10 +713,9 @@ export function App() {
                     setCamera(next);
                     setZoom(nextZoom);
                   }}
-                  ariaLabel="Bounded orbital crop of the lunar surface"
+                  ariaLabel={`Bounded orbital crop of the ${body.name} surface`}
                   testId="orbital-canvas"
                 />
-                <div className="viewport-hint">Pan and zoom inside this orbital crop. No labels this round.</div>
               </div>
 
               <aside
@@ -701,7 +755,7 @@ export function App() {
                     interactivePan={false}
                     interactiveGuess
                     onGuess={setGuess}
-                    ariaLabel="Unlabeled lunar map for placing a guess"
+                    ariaLabel={`Unlabeled ${body.name} map for placing a guess`}
                     testId="guess-canvas"
                   />
                 </div>
@@ -775,6 +829,15 @@ export function App() {
             <div className="hud-brand">
               <Logo />
               <span>AstroGuesser</span>
+              <button
+                type="button"
+                className="help-btn"
+                onClick={() => setHowToOpen(true)}
+                aria-label="How to play"
+                data-testid="open-how-to-play"
+              >
+                ?
+              </button>
             </div>
             <div className="hud-metrics">
               <div>

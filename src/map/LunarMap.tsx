@@ -146,7 +146,7 @@ export function LunarMap({
     };
 
     const loadTile = (z: number, row: number, col: number) => {
-      const key = `${z}/${row}/${col}`;
+      const key = `${layer.id}:${z}/${row}/${col}`;
       const cached = cacheRef.current.get(key);
       if (cached) return cached;
       cacheRef.current.set(key, "loading");

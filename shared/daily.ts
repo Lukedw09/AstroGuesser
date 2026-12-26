@@ -1,7 +1,7 @@
-import { MOON_CATALOG, type MoonCatalog } from "./moon";
+import { getCatalog, type BodyCatalog } from "./catalogs";
 import { hashString, mulberry32, shuffleInPlace } from "./rng";
 import { landmarksForDifficulty } from "./rounds";
-import type { Difficulty, Landmark } from "./types";
+import type { BodyId, Difficulty, Landmark } from "./types";
 
 export function utcDateStamp(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -18,7 +18,7 @@ export function dailySeed(bodyId: string, dateStamp: string): number {
 }
 
 export function dailyLandmarks(
-  body: MoonCatalog = MOON_CATALOG,
+  body: BodyCatalog = getCatalog("moon"),
   dateStamp: string,
   difficulty: Difficulty = "medium",
 ): Landmark[] {
@@ -28,12 +28,14 @@ export function dailyLandmarks(
   return shuffled.slice(0, body.roundsPerGame);
 }
 
-export function dailyJitterSeed(dateStamp: string, roundIndex: number): number {
-  return hashString(`astroguesser:daily-jitter:${dateStamp}:${roundIndex}`);
+export function dailyJitterSeed(dateStamp: string, roundIndex: number, bodyId: BodyId = "moon"): number {
+  if (bodyId === "moon") return hashString(`astroguesser:daily-jitter:${dateStamp}:${roundIndex}`);
+  return hashString(`astroguesser:daily-jitter:${bodyId}:${dateStamp}:${roundIndex}`);
 }
 
-export function dailyViewSeed(dateStamp: string, roundIndex: number): number {
-  return hashString(`daily-view:${dateStamp}:${roundIndex}`);
+export function dailyViewSeed(dateStamp: string, roundIndex: number, bodyId: BodyId = "moon"): number {
+  if (bodyId === "moon") return hashString(`daily-view:${dateStamp}:${roundIndex}`);
+  return hashString(`daily-view:${bodyId}:${dateStamp}:${roundIndex}`);
 }
 
 export function recentUtcDates(today: string, count = 7): string[] {

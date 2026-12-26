@@ -70,6 +70,9 @@ page.on("response", (response) => {
 
 await page.goto(BASE, { waitUntil: "networkidle" });
 await page.getByTestId("start-screen").waitFor();
+if (await page.getByTestId("how-to-play").count()) {
+  await page.getByTestId("how-to-play-got-it").click();
+}
 await page.screenshot({ path: `${ARTIFACTS}/start_screen.png`, fullPage: true });
 
 await page.getByTestId("difficulty-easy").click();
@@ -130,6 +133,9 @@ await page.getByTestId("next-round").click();
 await page.getByTestId("play-screen").waitFor();
 
 await page.goto(BASE, { waitUntil: "networkidle" });
+if (await page.getByTestId("how-to-play").count()) {
+  await page.getByTestId("how-to-play-got-it").click();
+}
 await page.getByTestId("start-daily").click();
 await page.getByTestId("play-screen").waitFor();
 await waitForTiles(page, "orbital-canvas");

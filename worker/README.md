@@ -59,8 +59,10 @@ Optional: set `VITE_API_BASE=http://127.0.0.1:8787` if you are not using the Vit
 ## API
 
 - `GET /api/health`
-- `GET /api/daily/leaderboard?date=YYYY-MM-DD`
-- `POST /api/daily/submit` — body includes `displayName`, `clientToken`, `dateStamp`, and five round `guesses`. The Worker recomputes the score from the shared daily seed.
-- `POST /api/rooms` — create a room
+- `GET /api/daily/leaderboard?date=YYYY-MM-DD&body=moon|mars` — `body` defaults to `moon` so existing clients keep the original board.
+- `POST /api/daily/submit` — body includes `displayName`, `clientToken`, `dateStamp`, optional `bodyId` (`moon` or `mars`), and five round `guesses`. The Worker recomputes the score from the shared daily seed.
+- `POST /api/rooms` — create a room; optional `bodyId` selects Moon or Mars.
+
+Apply `worker/migrations/0002_daily_body.sql` before deploying a Worker that serves Mars dailies. Existing Moon rows are copied with `body_id = 'moon'`.
 - `GET /api/rooms/:code` — room metadata
 - `GET /api/rooms/:code/ws` — WebSocket sync

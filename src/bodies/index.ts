@@ -1,20 +1,18 @@
+import { MARS } from "./mars";
 import { MOON } from "./moon";
 import type { BodyConfig, BodyId } from "./types";
 
-const BODIES: Record<BodyId, BodyConfig | undefined> = {
+const BODIES: Record<BodyId, BodyConfig> = {
   moon: MOON,
-  mars: undefined,
+  mars: MARS,
 };
 
 export function getBody(id: BodyId): BodyConfig {
-  const body = BODIES[id];
-  if (!body) {
-    throw new Error(`Body "${id}" is not available in this build.`);
-  }
-  return body;
+  return BODIES[id];
 }
 
 export const DEFAULT_BODY_ID: BodyId = "moon";
+export const PLAYABLE_BODIES: BodyId[] = ["moon", "mars"];
 
-export { MOON };
+export { MOON, MARS };
 export type { BodyConfig, BodyId, Landmark, Difficulty, LonLat } from "./types";

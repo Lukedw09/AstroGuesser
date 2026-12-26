@@ -1,5 +1,5 @@
 import type { PublicRoomState } from "../../shared/room";
-import type { Difficulty, MultiplayerTimer } from "../../shared/types";
+import type { BodyId, Difficulty, MultiplayerTimer } from "../../shared/types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
 
@@ -35,12 +35,14 @@ export async function checkApiHealth(): Promise<boolean> {
   }
 }
 
-export async function fetchLeaderboard(date: string): Promise<
+export async function fetchLeaderboard(date: string, bodyId: BodyId = "moon"): Promise<
   | { ok: true; date: string; entries: LeaderboardEntry[] }
   | { ok: false; error: string }
 > {
   try {
-    const response = await fetch(apiUrl(`/api/daily/leaderboard?date=${encodeURIComponent(date)}`));
+    const response = await fetch(
+      apiUrl(`/api/daily/leaderboard?date=${encodeURIComponent(date)}&body=${encodeURIComponent(bodyId)}`),
+    );
     const data = await parseJson(response);
     if (!response.ok) {
       return { ok: false, error: String(data.error ?? "Leaderboard unavailable.") };
@@ -59,6 +61,7 @@ export async function submitDailyScore(payload: {
   dateStamp: string;
   displayName: string;
   clientToken: string;
+  bodyId: BodyId;
   guesses: Array<{ lon: number; lat: number } | null>;
 }): Promise<
   | { ok: true; score: number; rank: number; displayName: string }
@@ -97,6 +100,7 @@ export async function submitDailyScore(payload: {
 export async function createRoom(payload: {
   displayName: string;
   clientToken: string;
+  bodyId: BodyId;
   difficulty: Difficulty;
   timerSeconds: MultiplayerTimer;
 }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
