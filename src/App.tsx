@@ -434,14 +434,9 @@ export function App() {
           <div className="brand">
             <Logo />
             <div>
-              <p className="kicker">Orbital imagery game</p>
               <h1>AstroGuesser</h1>
             </div>
           </div>
-          <p className="lede">
-            Study a bounded crop of real LRO Wide Angle Camera mosaics, then drop a pin on the unlabeled
-            lunar map. Moon only in v1 — the engine is ready for later worlds.
-          </p>
 
           <section className="panel" data-testid="identity-panel">
             <p className="kicker">Display name</p>
@@ -459,7 +454,6 @@ export function App() {
             </div>
             {nameError && <p className="status-warn">{nameError}</p>}
             <p className="meta">
-              Saved on this device only. No email or login.{" "}
               {apiOnline === false
                 ? "Leaderboard and rooms are offline — Classic and Daily still play."
                 : apiOnline
@@ -514,7 +508,6 @@ export function App() {
 
           <section className="panel">
             <p className="kicker">Daily challenge · UTC {dateStamp}</p>
-            <p className="muted">Same five near-side rounds for every player today. Medium crop.</p>
             <div className="summary-actions">
               <button type="button" className="primary" onClick={() => startGame("daily")} data-testid="start-daily">
                 {todayDaily ? "Replay daily" : "Play daily"}
@@ -536,7 +529,6 @@ export function App() {
 
           <section className="panel" data-testid="mp-panel">
             <p className="kicker">Live multiplayer</p>
-            <p className="muted">Create a room or join with a short code. Same crop, shared timer, 5 rounds.</p>
             <p className="kicker">Room difficulty</p>
             <div className="choice-row" role="group" aria-label="Multiplayer difficulty">
               {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
@@ -589,9 +581,7 @@ export function App() {
             )}
           </section>
 
-          <p className="credit">
-            Imagery: {body.tileLayer.attribution}. Distances use a mean lunar radius of {body.meanRadiusKm} km.
-          </p>
+          <p className="credit">Imagery: {body.tileLayer.attribution}.</p>
         </main>
       )}
 
@@ -661,7 +651,6 @@ export function App() {
                   ariaLabel="Bounded orbital crop of the lunar surface"
                   testId="orbital-canvas"
                 />
-                <div className="viewport-hint">Pan and zoom inside this orbital crop. No labels this round.</div>
               </div>
 
               <aside
