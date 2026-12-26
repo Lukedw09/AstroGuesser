@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getBody, PLAYABLE_BODIES } from "./bodies";
 import type { BodyId, Difficulty, Landmark, LonLat } from "./bodies/types";
 import { checkApiHealth, createRoom, lookupRoom, submitDailyScore } from "./api/client";
+import { BodyIcon } from "./components/BodyIcon";
 import { HowToPlay } from "./components/HowToPlay";
 import { Leaderboard } from "./components/Leaderboard";
 import { Starfield } from "./components/Starfield";
@@ -490,6 +491,7 @@ export function App() {
                 onClick={() => chooseBody(id)}
                 data-testid={`body-${id}`}
               >
+                <BodyIcon bodyId={id} />
                 {id === "mars" ? "Mars" : "Moon"}
               </button>
             ))}

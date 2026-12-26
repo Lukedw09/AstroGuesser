@@ -6,6 +6,12 @@ type Props = {
   onClose: () => void;
 };
 
+const STEPS = [
+  { src: "/howto/inspect.webp", caption: "Inspect the orbital crop." },
+  { src: "/howto/pin.webp", caption: "Drop a pin on the unlabeled map." },
+  { src: "/howto/reveal.webp", caption: "See km error and score." },
+] as const;
+
 export function HowToPlay({ open, onClose }: Props) {
   const [dontShow, setDontShow] = useState(false);
 
@@ -43,12 +49,15 @@ export function HowToPlay({ open, onClose }: Props) {
             ×
           </button>
         </div>
-        <ol className="how-to-steps">
-          <li>Inspect the orbital crop.</li>
-          <li>Drop a pin on the unlabeled map.</li>
-          <li>Earn up to 5,000 pts per round from km error.</li>
-          <li>Play Classic, Daily, or Live Multiplayer.</li>
+        <ol className="how-to-strip">
+          {STEPS.map((step) => (
+            <li key={step.src}>
+              <img src={step.src} alt="" />
+              <span>{step.caption}</span>
+            </li>
+          ))}
         </ol>
+        <p className="how-to-note">Up to 5,000 pts per round. Classic, Daily, or Live Multiplayer.</p>
         <label className="check-row">
           <input
             type="checkbox"
