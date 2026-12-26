@@ -1,0 +1,13 @@
+{
+  "name": "astroguesser-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --ip 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "dry-run": "wrangler deploy --dry-run",
+    "migrate:local": "wrangler d1 migrations apply astroguesser --local --force",
+    "types": "wrangler types"
+  }
+}

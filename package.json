@@ -7,19 +7,24 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:worker": "npm --prefix worker run migrate:local && npm --prefix worker run dev",
+    "typecheck:worker": "npm --prefix worker run typecheck",
+    "worker:dry-run": "npm --prefix worker run dry-run"
   },
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "@vitejs/plugin-react": "^4.3.4",
     "playwright": "^1.66.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.11",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "^4.177.0"
   }
 }

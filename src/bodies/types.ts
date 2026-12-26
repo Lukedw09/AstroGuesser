@@ -1,9 +1,14 @@
-export type BodyId = "moon" | "mars";
+import type { BodyId, CropSpec, Difficulty, Landmark } from "../../shared/types";
 
-export type LonLat = {
-  lon: number;
-  lat: number;
-};
+export type {
+  BodyId,
+  CropSpec,
+  Difficulty,
+  Landmark,
+  LandmarkKind,
+  LandmarkSide,
+  LonLat,
+} from "../../shared/types";
 
 export type TileLayerSpec = {
   id: string;
@@ -22,44 +27,6 @@ export type TileLayerSpec = {
   south: number;
   east: number;
   north: number;
-};
-
-export type LandmarkKind =
-  | "crater"
-  | "mare"
-  | "rille"
-  | "mons"
-  | "basin"
-  | "landing"
-  | "vallis"
-  | "rupes"
-  | "planitia";
-
-export type LandmarkSide = "near" | "far" | "limb" | "pole";
-
-export type Difficulty = "easy" | "medium" | "hard";
-
-export type Landmark = {
-  id: string;
-  bodyId: BodyId;
-  name: string;
-  region: string;
-  lat: number;
-  lon: number;
-  kind: LandmarkKind;
-  side: LandmarkSide;
-  minDifficulty: Difficulty;
-  fact: string;
-};
-
-export type CropSpec = {
-  /** Half-width of the playable crop window, degrees of longitude. */
-  lonHalfSpan: number;
-  latHalfSpan: number;
-  startZoom: number;
-  maxZoom: number;
-  /** Max camera offset from the target as a fraction of the crop half-span. */
-  centerJitter: number;
 };
 
 export type BodyConfig = {

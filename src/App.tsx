@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BODY_ID, getBody } from "./bodies";
 import type { Difficulty, Landmark, LonLat } from "./bodies/types";
-import { dailyLandmarks, utcDateStamp } from "./engine/daily";
+import { checkApiHealth, createRoom, lookupRoom, submitDailyScore } from "./api/client";
+import { Leaderboard } from "./components/Leaderboard";
+import { Starfield } from "./components/Starfield";
+import { dailyLandmarks, dailyViewSeed, utcDateStamp } from "./engine/daily";
 import { formatKm, formatScore, greatCircleSegments, haversineKm } from "./engine/geo";
+import { loadClientToken, loadDisplayName, saveDisplayName } from "./engine/identity";
+import { sanitizeRoomCode } from "../shared/names";
 import { hashString } from "./engine/rng";
-import {
-  buildRoundView,
-  pickClassicLandmarks,
-  type RoundView,
-} from "./engine/rounds";
+import { buildRoundView, pickClassicLandmarks, type RoundView } from "./engine/rounds";
 import { scoreDistance } from "./engine/scoring";
 import { buildShareText } from "./engine/share";
 import {
@@ -19,9 +20,11 @@ import {
   type PersistedStats,
 } from "./engine/storage";
 import { LunarMap, type MapMarker } from "./map/LunarMap";
+import { MultiplayerView } from "./multiplayer/MultiplayerView";
+import { MULTIPLAYER_TIMERS, type MultiplayerTimer } from "../shared/types";
 
 type GameMode = "classic" | "daily";
-type Screen = "start" | "play" | "reveal" | "summary";
+type Screen = "start" | "play" | "reveal" | "summary" | "leaderboard" | "multiplayer";
 type TimerChoice = 0 | 30 | 60 | 120;
 
 type RoundResult = {
@@ -61,11 +64,20 @@ function Logo() {
   );
 }
 
+function roomFromUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  return sanitizeRoomCode(params.get("room") ?? "");
+}
+
 export function App() {
   const body = getBody(DEFAULT_BODY_ID);
-  const [screen, setScreen] = useState<Screen>("start");
+  const [screen, setScreen] = useState<Screen>(() => (roomFromUrl() ? "multiplayer" : "start"));
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [timer, setTimer] = useState<TimerChoice>(0);
+  const [mpDifficulty, setMpDifficulty] = useState<Difficulty>("medium");
+  const [mpTimer, setMpTimer] = useState<MultiplayerTimer>(60);
+  const [joinCode, setJoinCode] = useState(roomFromUrl);
+  const [roomCode, setRoomCode] = useState(roomFromUrl);
   const [stats, setStats] = useState<PersistedStats>(() =>
     typeof localStorage === "undefined"
       ? { bestClassic: {}, bestDaily: 0, daily: null, streak: 0, lastDailyDate: null }
@@ -78,6 +90,16 @@ export function App() {
   const [mapExpanded, setMapExpanded] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [displayName, setDisplayName] = useState(() =>
+    typeof localStorage === "undefined" ? "" : loadDisplayName(),
+  );
+  const [nameDraft, setNameDraft] = useState(displayName);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [clientToken] = useState(() => (typeof localStorage === "undefined" ? "local-dev-token" : loadClientToken()));
+  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [boardNote, setBoardNote] = useState<string | null>(null);
+  const [boardScore, setBoardScore] = useState<number | null>(null);
+  const [mpError, setMpError] = useState<string | null>(null);
   const guessRef = useRef<LonLat | null>(null);
   const submitGuessRef = useRef<(forcedGuess?: LonLat | null) => void>(() => {});
   guessRef.current = guess;
@@ -89,6 +111,23 @@ export function App() {
   const lastResult = session?.results[session.results.length - 1] ?? null;
   const totalScore = session?.results.reduce((sum, r) => sum + r.score, 0) ?? 0;
   const maxTotal = body.maxRoundScore * body.roundsPerGame;
+  const playing = screen === "play" || screen === "reveal" || screen === "multiplayer";
+
+  useEffect(() => {
+    checkApiHealth().then(setApiOnline);
+  }, []);
+
+  const persistName = () => {
+    const saved = saveDisplayName(nameDraft);
+    if (!saved.ok) {
+      setNameError(saved.error);
+      return null;
+    }
+    setDisplayName(saved.name);
+    setNameDraft(saved.name);
+    setNameError(null);
+    return saved.name;
+  };
 
   const startGame = useCallback(
     (mode: GameMode) => {
@@ -103,20 +142,20 @@ export function App() {
           landmark,
           chosenDifficulty,
           mode === "daily"
-            ? hashString(`daily-view:${dateStamp}:${index}`)
+            ? dailyViewSeed(dateStamp, index)
             : hashString(`classic-view:${landmark.id}:${index}:${Date.now()}`),
         ),
       );
-    const next: Session = {
-      mode,
-      difficulty: chosenDifficulty,
-      timer,
-      dateStamp,
-      landmarks,
-      views,
-      results: [],
-      roundIndex: 0,
-    };
+      const next: Session = {
+        mode,
+        difficulty: chosenDifficulty,
+        timer,
+        dateStamp,
+        landmarks,
+        views,
+        results: [],
+        roundIndex: 0,
+      };
       setSession(next);
       setGuess(null);
       setCamera(views[0].camera);
@@ -124,6 +163,7 @@ export function App() {
       setMapExpanded(false);
       setTimeLeft(timer || null);
       setCopied(false);
+      setBoardNote(null);
       setScreen("play");
     },
     [body, dateStamp, difficulty, timer],
@@ -135,9 +175,7 @@ export function App() {
       const placed = forcedGuess === undefined ? guess : forcedGuess;
       const target = { lon: round.lon, lat: round.lat };
       const distanceKm = placed ? haversineKm(placed, target, body.meanRadiusKm) : Math.PI * body.meanRadiusKm;
-      const score = placed
-        ? scoreDistance(distanceKm, body)
-        : 0;
+      const score = placed ? scoreDistance(distanceKm, body) : 0;
       const result: RoundResult = { landmark: round, guess: placed, distanceKm, score };
       setSession({
         ...session,
@@ -150,6 +188,36 @@ export function App() {
   );
   submitGuessRef.current = submitGuess;
 
+  const submitOfficialDaily = useCallback(
+    async (finished: Session, total: number) => {
+      const name = displayName || persistName();
+      if (!name) {
+        setBoardNote("Choose a display name to post this Daily Challenge score.");
+        return;
+      }
+      const result = await submitDailyScore({
+        dateStamp: finished.dateStamp,
+        displayName: name,
+        clientToken,
+        guesses: finished.results.map((entry) => entry.guess),
+      });
+      if (result.ok) {
+        setBoardScore(result.score);
+        setBoardNote(`Posted ${formatScore(result.score)} as ${result.displayName} · rank ${result.rank}`);
+        setScreen("leaderboard");
+        return;
+      }
+      if (result.alreadySubmitted) {
+        setBoardScore(result.score ?? total);
+        setBoardNote(result.error);
+        setScreen("leaderboard");
+        return;
+      }
+      setBoardNote(result.error);
+    },
+    [clientToken, displayName],
+  );
+
   const advance = useCallback(() => {
     if (!session || screen !== "reveal") return;
     const nextIndex = session.roundIndex + 1;
@@ -161,6 +229,9 @@ export function App() {
           : recordClassicScore(session.difficulty, total);
       setStats(nextStats);
       setScreen("summary");
+      if (session.mode === "daily") {
+        void submitOfficialDaily(session, total);
+      }
       return;
     }
     const nextView = session.views[nextIndex];
@@ -171,7 +242,7 @@ export function App() {
     setMapExpanded(false);
     setTimeLeft(session.timer || null);
     setScreen("play");
-  }, [screen, session]);
+  }, [screen, session, submitOfficialDaily]);
 
   useEffect(() => {
     if (screen !== "play" || !session?.timer) return;
@@ -194,7 +265,7 @@ export function App() {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.code !== "Space") return;
       const tag = (ev.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" || tag === "SELECT") return;
       ev.preventDefault();
       if (screen === "play" && guess) submitGuess();
       else if (screen === "reveal") advance();
@@ -222,6 +293,58 @@ export function App() {
     } catch {
       setCopied(false);
     }
+  };
+
+  const enterRoom = (code: string) => {
+    const clean = sanitizeRoomCode(code);
+    setRoomCode(clean);
+    setScreen("multiplayer");
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", clean);
+    window.history.replaceState({}, "", url);
+  };
+
+  const leaveRoom = () => {
+    setRoomCode("");
+    setScreen("start");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("room");
+    window.history.replaceState({}, "", url.pathname + url.search);
+  };
+
+  const handleCreateRoom = async () => {
+    const name = persistName();
+    if (!name) return;
+    setMpError(null);
+    const created = await createRoom({
+      displayName: name,
+      clientToken,
+      difficulty: mpDifficulty,
+      timerSeconds: mpTimer,
+    });
+    if (!created.ok) {
+      setMpError(created.error);
+      setApiOnline(false);
+      return;
+    }
+    enterRoom(created.code);
+  };
+
+  const handleJoinRoom = async () => {
+    const name = persistName();
+    if (!name) return;
+    const code = sanitizeRoomCode(joinCode);
+    if (code.length < 4) {
+      setMpError("Enter a 4–6 character room code.");
+      return;
+    }
+    setMpError(null);
+    const found = await lookupRoom(code);
+    if (!found.ok) {
+      setMpError(found.error);
+      return;
+    }
+    enterRoom(code);
   };
 
   const revealPaths =
@@ -268,6 +391,44 @@ export function App() {
 
   return (
     <div className="app" data-screen={screen} data-testid="app">
+      <Starfield dimmed={playing} />
+      {screen === "multiplayer" && roomCode && displayName && (
+        <MultiplayerView
+          body={body}
+          code={roomCode}
+          displayName={displayName}
+          clientToken={clientToken}
+          onLeave={leaveRoom}
+        />
+      )}
+      {screen === "multiplayer" && roomCode && !displayName && (
+        <main className="start" data-testid="mp-need-name">
+          <p className="kicker">Join room {roomCode}</p>
+          <h1>Choose a display name</h1>
+          <div className="name-row">
+            <input
+              value={nameDraft}
+              maxLength={20}
+              placeholder="2–20 characters"
+              onChange={(event) => setNameDraft(event.target.value)}
+              data-testid="display-name"
+            />
+            <button
+              type="button"
+              className="primary"
+              onClick={() => persistName()}
+              data-testid="save-name"
+            >
+              Join room
+            </button>
+          </div>
+          {nameError && <p className="status-warn">{nameError}</p>}
+          <button type="button" className="ghost" onClick={leaveRoom}>
+            Back
+          </button>
+        </main>
+      )}
+
       {screen === "start" && (
         <main className="start" data-testid="start-screen">
           <div className="brand">
@@ -281,6 +442,31 @@ export function App() {
             Study a bounded crop of real LRO Wide Angle Camera mosaics, then drop a pin on the unlabeled
             lunar map. Moon only in v1 — the engine is ready for later worlds.
           </p>
+
+          <section className="panel" data-testid="identity-panel">
+            <p className="kicker">Display name</p>
+            <div className="name-row">
+              <input
+                value={nameDraft}
+                maxLength={20}
+                placeholder="2–20 characters"
+                onChange={(event) => setNameDraft(event.target.value)}
+                data-testid="display-name"
+              />
+              <button type="button" className="ghost" onClick={() => persistName()} data-testid="save-name">
+                Save
+              </button>
+            </div>
+            {nameError && <p className="status-warn">{nameError}</p>}
+            <p className="meta">
+              Saved on this device only. No email or login.{" "}
+              {apiOnline === false
+                ? "Leaderboard and rooms are offline — Classic and Daily still play."
+                : apiOnline
+                  ? "Leaderboard and rooms are online."
+                  : "Checking live services…"}
+            </p>
+          </section>
 
           <section className="panel">
             <p className="kicker">Classic · 5 rounds</p>
@@ -318,12 +504,7 @@ export function App() {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => startGame("classic")}
-              data-testid="start-classic"
-            >
+            <button type="button" className="primary" onClick={() => startGame("classic")} data-testid="start-classic">
               Start classic
             </button>
             <p className="meta">
@@ -333,26 +514,96 @@ export function App() {
 
           <section className="panel">
             <p className="kicker">Daily challenge · UTC {dateStamp}</p>
-            <p className="muted">
-              Same five near-side rounds for every player today. Medium crop.
-            </p>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => startGame("daily")}
-              data-testid="start-daily"
-            >
-              {todayDaily ? "Replay daily" : "Play daily"}
-            </button>
+            <p className="muted">Same five near-side rounds for every player today. Medium crop.</p>
+            <div className="summary-actions">
+              <button type="button" className="primary" onClick={() => startGame("daily")} data-testid="start-daily">
+                {todayDaily ? "Replay daily" : "Play daily"}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => setScreen("leaderboard")}
+                data-testid="open-leaderboard"
+              >
+                Leaderboard
+              </button>
+            </div>
             <p className="meta">
               Streak {stats.streak} · Best daily {formatScore(stats.bestDaily)}
               {todayDaily ? ` · Today ${formatScore(todayDaily.score)}` : ""}
             </p>
           </section>
 
+          <section className="panel" data-testid="mp-panel">
+            <p className="kicker">Live multiplayer</p>
+            <p className="muted">Create a room or join with a short code. Same crop, shared timer, 5 rounds.</p>
+            <p className="kicker">Room difficulty</p>
+            <div className="choice-row" role="group" aria-label="Multiplayer difficulty">
+              {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  className={mpDifficulty === level ? "choice on" : "choice"}
+                  onClick={() => setMpDifficulty(level)}
+                  data-testid={`mp-difficulty-${level}`}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+            <p className="kicker">Shared timer</p>
+            <div className="choice-row compact" role="group" aria-label="Multiplayer timer">
+              {MULTIPLAYER_TIMERS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={mpTimer === value ? "choice on" : "choice"}
+                  onClick={() => setMpTimer(value)}
+                  data-testid={`mp-timer-${value}`}
+                >
+                  {value}s
+                </button>
+              ))}
+            </div>
+            <div className="summary-actions">
+              <button type="button" className="primary" onClick={() => void handleCreateRoom()} data-testid="create-room">
+                Create room
+              </button>
+            </div>
+            <div className="name-row">
+              <input
+                value={joinCode}
+                maxLength={6}
+                placeholder="ROOM CODE"
+                onChange={(event) => setJoinCode(sanitizeRoomCode(event.target.value))}
+                data-testid="join-code"
+              />
+              <button type="button" className="ghost" onClick={() => void handleJoinRoom()} data-testid="join-room">
+                Join room
+              </button>
+            </div>
+            {mpError && (
+              <p className="status-warn" data-testid="mp-error">
+                {mpError}
+              </p>
+            )}
+          </section>
+
           <p className="credit">
             Imagery: {body.tileLayer.attribution}. Distances use a mean lunar radius of {body.meanRadiusKm} km.
           </p>
+        </main>
+      )}
+
+      {screen === "leaderboard" && (
+        <main className="start" data-testid="leaderboard-screen">
+          {boardNote && <p className="status-ok">{boardNote}</p>}
+          <Leaderboard
+            today={dateStamp}
+            displayName={displayName}
+            highlightScore={boardScore}
+            onClose={() => setScreen(session?.mode === "daily" && session.results.length === 5 ? "summary" : "start")}
+          />
         </main>
       )}
 
@@ -376,9 +627,7 @@ export function App() {
               </div>
               <div>
                 <span className="kicker">Timer</span>
-                <strong data-testid="timer-readout">
-                  {session.timer ? `${timeLeft ?? session.timer}s` : "Off"}
-                </strong>
+                <strong data-testid="timer-readout">{session.timer ? `${timeLeft ?? session.timer}s` : "Off"}</strong>
               </div>
               <div>
                 <span className="kicker">Body</span>
@@ -448,11 +697,7 @@ export function App() {
                     zoom={2}
                     minZoom={2}
                     maxZoom={2}
-                    markers={
-                      guess
-                        ? [{ id: "guess", lon: guess.lon, lat: guess.lat, kind: "guess" }]
-                        : []
-                    }
+                    markers={guess ? [{ id: "guess", lon: guess.lon, lat: guess.lat, kind: "guess" }] : []}
                     interactivePan={false}
                     interactiveGuess
                     onGuess={setGuess}
@@ -540,6 +785,7 @@ export function App() {
               </div>
             </div>
           </header>
+          {boardNote && <p className="status-ok">{boardNote}</p>}
           <div className="summary-map">
             <LunarMap
               layer={body.tileLayer}
@@ -570,6 +816,11 @@ export function App() {
             <button type="button" className="primary" onClick={() => setScreen("start")} data-testid="play-again">
               Play again
             </button>
+            {session.mode === "daily" && (
+              <button type="button" className="ghost" onClick={() => setScreen("leaderboard")} data-testid="summary-leaderboard">
+                Leaderboard
+              </button>
+            )}
             <button type="button" className="ghost" onClick={copyShare} data-testid="share-result">
               {copied ? "Copied" : session.mode === "daily" ? "Copy result" : "Share result"}
             </button>
