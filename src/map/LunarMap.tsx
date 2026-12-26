@@ -412,6 +412,7 @@ export function LunarMap({
     };
 
     const onPointerDown = (ev: PointerEvent) => {
+      ev.preventDefault();
       canvas.setPointerCapture(ev.pointerId);
       stateRef.current.pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       stateRef.current.dragging = true;
@@ -426,6 +427,7 @@ export function LunarMap({
 
     const onPointerMove = (ev: PointerEvent) => {
       if (!stateRef.current.pointers.has(ev.pointerId)) return;
+      ev.preventDefault();
       stateRef.current.pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (stateRef.current.pointers.size === 2 && propsRef.current.interactivePan) {
         const pts = [...stateRef.current.pointers.values()];
