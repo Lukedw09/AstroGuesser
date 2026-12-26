@@ -12,8 +12,9 @@ export type MapMarker = {
   id: string;
   lon: number;
   lat: number;
-  kind: "guess" | "target" | "round-guess" | "round-target";
+  kind: "guess" | "target" | "round-guess" | "round-target" | "player-guess";
   label?: string;
+  color?: string;
 };
 
 export type CropBounds = {
@@ -33,6 +34,7 @@ type Props = {
   crop?: CropBounds;
   markers?: MapMarker[];
   paths?: LonLat[][];
+  pathColors?: string[];
   interactivePan?: boolean;
   interactiveGuess?: boolean;
   onCameraChange?: (camera: LonLat, zoom: number) => void;
@@ -68,6 +70,7 @@ export function LunarMap({
   crop,
   markers = [],
   paths = [],
+  pathColors = [],
   interactivePan = true,
   interactiveGuess = false,
   onCameraChange,
@@ -96,6 +99,7 @@ export function LunarMap({
     crop,
     markers,
     paths,
+    pathColors,
     interactivePan,
     interactiveGuess,
     onCameraChange,
@@ -110,6 +114,7 @@ export function LunarMap({
     crop,
     markers,
     paths,
+    pathColors,
     interactivePan,
     interactiveGuess,
     onCameraChange,
@@ -242,14 +247,15 @@ export function LunarMap({
       sy: number,
       kind: MapMarker["kind"],
       label?: string,
+      color?: string,
     ) => {
       ctx.save();
-      if (kind === "guess" || kind === "round-guess") {
-        ctx.fillStyle = "#f8f090";
+      if (kind === "guess" || kind === "round-guess" || kind === "player-guess") {
+        ctx.fillStyle = color ?? "#f8f090";
         ctx.strokeStyle = "#05070b";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(sx, sy, kind === "guess" ? 7 : 5, 0, Math.PI * 2);
+        ctx.arc(sx, sy, kind === "round-guess" ? 5 : 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       } else {
@@ -314,6 +320,7 @@ export function LunarMap({
 
       const z = stateRef.current.zoom;
       const cam = stateRef.current.camera;
+      const live = propsRef.current;
       const { width, height } = worldSize(layer, z);
       const cols = 2 ** (z + 1);
       const rows = 2 ** z;
@@ -381,9 +388,9 @@ export function LunarMap({
 
       ctx.save();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#f8f090";
       ctx.setLineDash([6, 5]);
-      for (const segment of paths) {
+      live.paths.forEach((segment, index) => {
+        ctx.strokeStyle = live.pathColors?.[index] ?? "#f8f090";
         ctx.beginPath();
         segment.forEach((pt, i) => {
           const p = project(pt.lon, pt.lat);
@@ -392,13 +399,13 @@ export function LunarMap({
           else ctx.lineTo(p.x, p.y);
         });
         ctx.stroke();
-      }
+      });
       ctx.restore();
 
-      for (const marker of markers) {
+      for (const marker of live.markers) {
         const p = project(marker.lon, marker.lat);
         if (!p) continue;
-        drawMarker(p.x, p.y, marker.kind, marker.label);
+        drawMarker(p.x, p.y, marker.kind, marker.label, marker.color);
       }
 
       raf = requestAnimationFrame(draw);
