@@ -28,7 +28,7 @@ import { MultiplayerView } from "./multiplayer/MultiplayerView";
 import { MULTIPLAYER_TIMERS, type MultiplayerTimer } from "../shared/types";
 
 type GameMode = "classic" | "daily";
-type Screen = "start" | "play" | "reveal" | "summary" | "leaderboard" | "multiplayer";
+type Screen = "start" | "play" | "reveal" | "summary" | "multiplayer";
 type TimerChoice = 0 | 30 | 60 | 120;
 
 type RoundResult = {
@@ -120,6 +120,7 @@ export function App() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [boardNote, setBoardNote] = useState<string | null>(null);
   const [boardScore, setBoardScore] = useState<number | null>(null);
+  const [boardRefresh, setBoardRefresh] = useState(0);
   const [mpError, setMpError] = useState<string | null>(null);
   const guessRef = useRef<LonLat | null>(null);
   const submitGuessRef = useRef<(forcedGuess?: LonLat | null) => void>(() => {});
@@ -236,13 +237,13 @@ export function App() {
       if (result.ok) {
         setBoardScore(result.score);
         setBoardNote(`Posted ${formatScore(result.score)} as ${result.displayName} · rank ${result.rank}`);
-        setScreen("leaderboard");
+        setBoardRefresh((value) => value + 1);
         return;
       }
       if (result.alreadySubmitted) {
         setBoardScore(result.score ?? total);
         setBoardNote(result.error);
-        setScreen("leaderboard");
+        setBoardRefresh((value) => value + 1);
         return;
       }
       setBoardNote(result.error);
@@ -325,6 +326,13 @@ export function App() {
     } catch {
       setCopied(false);
     }
+  };
+
+  const revealLeaderboard = () => {
+    document.querySelector('[data-testid="leaderboard"]')?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
   };
 
   const enterRoom = (code: string) => {
@@ -464,193 +472,193 @@ export function App() {
       )}
 
       {screen === "start" && (
-        <main className="start" data-testid="start-screen">
-          <div className="brand">
-            <Logo />
-            <div>
-              <h1>AstroGuesser</h1>
-            </div>
-            <button
-              type="button"
-              className="help-btn"
-              onClick={() => setHowToOpen(true)}
-              aria-label="How to play"
-              data-testid="open-how-to-play"
-            >
-              ?
-            </button>
-          </div>
-
-          <div className="choice-row compact body-select" role="group" aria-label="World">
-            {PLAYABLE_BODIES.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={bodyId === id ? "choice on" : "choice"}
-                aria-pressed={bodyId === id}
-                onClick={() => chooseBody(id)}
-                data-testid={`body-${id}`}
-              >
-                <BodyIcon bodyId={id} />
-                {id === "mars" ? "Mars" : "Moon"}
-              </button>
-            ))}
-          </div>
-
-          <section className="panel" data-testid="identity-panel">
-            <p className="kicker">Display name</p>
-            <div className="name-row">
-              <input
-                value={nameDraft}
-                maxLength={20}
-                placeholder="2–20 characters"
-                onChange={(event) => setNameDraft(event.target.value)}
-                data-testid="display-name"
-              />
-              <button type="button" className="ghost" onClick={() => persistName()} data-testid="save-name">
-                Save
-              </button>
-            </div>
-            {nameError && <p className="status-warn">{nameError}</p>}
-            <p className="meta">
-              {apiOnline === false
-                ? "Leaderboard and rooms are offline — Classic and Daily still play."
-                : apiOnline
-                  ? "Leaderboard and rooms are online."
-                  : "Checking live services…"}
-            </p>
-          </section>
-
-          <section className="panel">
-            <p className="kicker">Classic · 5 rounds</p>
-            <div className="choice-row" role="group" aria-label="Difficulty">
-              {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
-                <button
-                  key={level}
-                  type="button"
-                  className={difficulty === level ? "choice on" : "choice"}
-                  aria-pressed={difficulty === level}
-                  onClick={() => setDifficulty(level)}
-                  data-testid={`difficulty-${level}`}
-                >
-                  <strong>{level}</strong>
-                  <span>{difficultyHint(bodyId, level)}</span>
-                </button>
-              ))}
-            </div>
-            <p className="kicker">Round timer</p>
-            <div className="choice-row compact" role="group" aria-label="Round timer">
-              {TIMER_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={timer === option.value ? "choice on" : "choice"}
-                  aria-pressed={timer === option.value}
-                  onClick={() => setTimer(option.value)}
-                  data-testid={`timer-${option.value}`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="primary" onClick={() => startGame("classic")} data-testid="start-classic">
-              Start classic
-            </button>
-            <p className="meta">
-              Best {difficulty}: {formatScore(stats.bestClassic[difficulty] ?? 0)}
-            </p>
-          </section>
-
-          <section className="panel">
-            <p className="kicker">Daily challenge · UTC {dateStamp}</p>
-            <div className="summary-actions">
-              <button type="button" className="primary" onClick={() => startGame("daily")} data-testid="start-daily">
-                {todayDaily ? "Replay daily" : "Play daily"}
-              </button>
+        <div className="home-shell" data-testid="start-screen">
+          <main className="start">
+            <div className="brand">
+              <Logo />
+              <div>
+                <h1>AstroGuesser</h1>
+              </div>
               <button
                 type="button"
-                className="ghost"
-                onClick={() => setScreen("leaderboard")}
-                data-testid="open-leaderboard"
+                className="help-btn"
+                onClick={() => setHowToOpen(true)}
+                aria-label="How to play"
+                data-testid="open-how-to-play"
               >
-                Leaderboard
+                ?
               </button>
             </div>
-            <p className="meta">
-              Streak {stats.streak} · Best daily {formatScore(stats.bestDaily)}
-              {todayDaily ? ` · Today ${formatScore(todayDaily.score)}` : ""}
-            </p>
-          </section>
 
-          <section className="panel" data-testid="mp-panel">
-            <p className="kicker">Live multiplayer</p>
-            <p className="kicker">Room difficulty</p>
-            <div className="choice-row" role="group" aria-label="Multiplayer difficulty">
-              {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
+            <div className="choice-row compact body-select" role="group" aria-label="World">
+              {PLAYABLE_BODIES.map((id) => (
                 <button
-                  key={level}
+                  key={id}
                   type="button"
-                  className={mpDifficulty === level ? "choice on" : "choice"}
-                  onClick={() => setMpDifficulty(level)}
-                  data-testid={`mp-difficulty-${level}`}
+                  className={bodyId === id ? "choice on" : "choice"}
+                  aria-pressed={bodyId === id}
+                  onClick={() => chooseBody(id)}
+                  data-testid={`body-${id}`}
                 >
-                  {level}
+                  <BodyIcon bodyId={id} />
+                  {id === "mars" ? "Mars" : "Moon"}
                 </button>
               ))}
             </div>
-            <p className="kicker">Shared timer</p>
-            <div className="choice-row compact" role="group" aria-label="Multiplayer timer">
-              {MULTIPLAYER_TIMERS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={mpTimer === value ? "choice on" : "choice"}
-                  onClick={() => setMpTimer(value)}
-                  data-testid={`mp-timer-${value}`}
-                >
-                  {value}s
+
+            <section className="panel" data-testid="identity-panel">
+              <p className="kicker">Display name</p>
+              <div className="name-row">
+                <input
+                  value={nameDraft}
+                  maxLength={20}
+                  placeholder="2–20 characters"
+                  onChange={(event) => setNameDraft(event.target.value)}
+                  data-testid="display-name"
+                />
+                <button type="button" className="ghost" onClick={() => persistName()} data-testid="save-name">
+                  Save
                 </button>
-              ))}
-            </div>
-            <div className="summary-actions">
-              <button type="button" className="primary" onClick={() => void handleCreateRoom()} data-testid="create-room">
-                Create room
-              </button>
-            </div>
-            <div className="name-row">
-              <input
-                value={joinCode}
-                maxLength={6}
-                placeholder="ROOM CODE"
-                onChange={(event) => setJoinCode(sanitizeRoomCode(event.target.value))}
-                data-testid="join-code"
-              />
-              <button type="button" className="ghost" onClick={() => void handleJoinRoom()} data-testid="join-room">
-                Join room
-              </button>
-            </div>
-            {mpError && (
-              <p className="status-warn" data-testid="mp-error">
-                {mpError}
+              </div>
+              {nameError && <p className="status-warn">{nameError}</p>}
+              <p className="meta">
+                {apiOnline === false
+                  ? "Leaderboard and rooms are offline — Classic and Daily still play."
+                  : apiOnline
+                    ? "Leaderboard and rooms are online."
+                    : "Checking live services…"}
               </p>
-            )}
-          </section>
+            </section>
 
-          <p className="credit">Imagery: {body.tileLayer.attribution}.</p>
-        </main>
-      )}
+            <section className="panel">
+              <p className="kicker">Classic · 5 rounds</p>
+              <div className="choice-row" role="group" aria-label="Difficulty">
+                {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={difficulty === level ? "choice on" : "choice"}
+                    aria-pressed={difficulty === level}
+                    onClick={() => setDifficulty(level)}
+                    data-testid={`difficulty-${level}`}
+                  >
+                    <strong>{level}</strong>
+                    <span>{difficultyHint(bodyId, level)}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="kicker">Round timer</p>
+              <div className="choice-row compact" role="group" aria-label="Round timer">
+                {TIMER_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={timer === option.value ? "choice on" : "choice"}
+                    aria-pressed={timer === option.value}
+                    onClick={() => setTimer(option.value)}
+                    data-testid={`timer-${option.value}`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="primary" onClick={() => startGame("classic")} data-testid="start-classic">
+                Start classic
+              </button>
+              <p className="meta">
+                Best {difficulty}: {formatScore(stats.bestClassic[difficulty] ?? 0)}
+              </p>
+            </section>
 
-      {screen === "leaderboard" && (
-        <main className="start" data-testid="leaderboard-screen">
-          {boardNote && <p className="status-ok">{boardNote}</p>}
-          <Leaderboard
-            today={dateStamp}
-            bodyId={session?.mode === "daily" ? session.bodyId : bodyId}
-            displayName={displayName}
-            highlightScore={boardScore}
-            onClose={() => setScreen(session?.mode === "daily" && session.results.length === 5 ? "summary" : "start")}
-          />
-        </main>
+            <section className="panel">
+              <p className="kicker">Daily challenge · UTC {dateStamp}</p>
+              <div className="summary-actions">
+                <button type="button" className="primary" onClick={() => startGame("daily")} data-testid="start-daily">
+                  {todayDaily ? "Replay daily" : "Play daily"}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={revealLeaderboard}
+                  data-testid="open-leaderboard"
+                >
+                  Leaderboard
+                </button>
+              </div>
+              <p className="meta">
+                Streak {stats.streak} · Best daily {formatScore(stats.bestDaily)}
+                {todayDaily ? ` · Today ${formatScore(todayDaily.score)}` : ""}
+              </p>
+            </section>
+
+            <section className="panel" data-testid="mp-panel">
+              <p className="kicker">Live multiplayer</p>
+              <p className="kicker">Room difficulty</p>
+              <div className="choice-row" role="group" aria-label="Multiplayer difficulty">
+                {(["easy", "medium", "hard"] as Difficulty[]).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={mpDifficulty === level ? "choice on" : "choice"}
+                    onClick={() => setMpDifficulty(level)}
+                    data-testid={`mp-difficulty-${level}`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+              <p className="kicker">Shared timer</p>
+              <div className="choice-row compact" role="group" aria-label="Multiplayer timer">
+                {MULTIPLAYER_TIMERS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={mpTimer === value ? "choice on" : "choice"}
+                    onClick={() => setMpTimer(value)}
+                    data-testid={`mp-timer-${value}`}
+                  >
+                    {value}s
+                  </button>
+                ))}
+              </div>
+              <div className="summary-actions">
+                <button type="button" className="primary" onClick={() => void handleCreateRoom()} data-testid="create-room">
+                  Create room
+                </button>
+              </div>
+              <div className="name-row">
+                <input
+                  value={joinCode}
+                  maxLength={6}
+                  placeholder="ROOM CODE"
+                  onChange={(event) => setJoinCode(sanitizeRoomCode(event.target.value))}
+                  data-testid="join-code"
+                />
+                <button type="button" className="ghost" onClick={() => void handleJoinRoom()} data-testid="join-room">
+                  Join room
+                </button>
+              </div>
+              {mpError && (
+                <p className="status-warn" data-testid="mp-error">
+                  {mpError}
+                </p>
+              )}
+            </section>
+
+            <p className="credit">Imagery: {body.tileLayer.attribution}.</p>
+          </main>
+
+          <aside className="home-board" data-testid="home-leaderboard">
+            {boardNote && <p className="status-ok">{boardNote}</p>}
+            <Leaderboard
+              today={dateStamp}
+              bodyId={bodyId}
+              displayName={displayName}
+              highlightScore={boardScore}
+              refreshKey={boardRefresh}
+            />
+          </aside>
+        </div>
       )}
 
       {(screen === "play" || screen === "reveal") && session && round && view && (
@@ -824,7 +832,10 @@ export function App() {
       )}
 
       {screen === "summary" && session && (
-        <main className="summary" data-testid="summary-screen">
+        <main
+          className={session.mode === "daily" ? "summary has-board" : "summary"}
+          data-testid="summary-screen"
+        >
           <header className="hud">
             <div className="hud-brand">
               <Logo />
@@ -849,44 +860,59 @@ export function App() {
             </div>
           </header>
           {boardNote && <p className="status-ok">{boardNote}</p>}
-          <div className="summary-map">
-            <LunarMap
-              layer={body.tileLayer}
-              mode="full"
-              camera={{ lon: 0, lat: 0 }}
-              zoom={2}
-              minZoom={2}
-              maxZoom={2}
-              markers={summaryMarkers}
-              paths={summaryPaths}
-              interactivePan={false}
-              ariaLabel="Summary map of all guesses and targets"
-              testId="summary-canvas"
-            />
-          </div>
-          <ol className="breakdown">
-            {session.results.map((result, index) => (
-              <li key={result.landmark.id}>
-                <span>
-                  {index + 1}. {result.landmark.name}
-                </span>
-                <span>{formatKm(result.distanceKm)}</span>
-                <span>{formatScore(result.score)}</span>
-              </li>
-            ))}
-          </ol>
-          <div className="summary-actions">
-            <button type="button" className="primary" onClick={() => setScreen("start")} data-testid="play-again">
-              Play again
-            </button>
+          <div className={session.mode === "daily" ? "summary-layout" : undefined}>
+            <div className="summary-main">
+              <div className="summary-map">
+                <LunarMap
+                  layer={body.tileLayer}
+                  mode="full"
+                  camera={{ lon: 0, lat: 0 }}
+                  zoom={2}
+                  minZoom={2}
+                  maxZoom={2}
+                  markers={summaryMarkers}
+                  paths={summaryPaths}
+                  interactivePan={false}
+                  ariaLabel="Summary map of all guesses and targets"
+                  testId="summary-canvas"
+                />
+              </div>
+              <ol className="breakdown">
+                {session.results.map((result, index) => (
+                  <li key={result.landmark.id}>
+                    <span>
+                      {index + 1}. {result.landmark.name}
+                    </span>
+                    <span>{formatKm(result.distanceKm)}</span>
+                    <span>{formatScore(result.score)}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="summary-actions">
+                <button type="button" className="primary" onClick={() => setScreen("start")} data-testid="play-again">
+                  Play again
+                </button>
+                {session.mode === "daily" && (
+                  <button type="button" className="ghost" onClick={revealLeaderboard} data-testid="summary-leaderboard">
+                    Leaderboard
+                  </button>
+                )}
+                <button type="button" className="ghost" onClick={copyShare} data-testid="share-result">
+                  {copied ? "Copied" : session.mode === "daily" ? "Copy result" : "Share result"}
+                </button>
+              </div>
+            </div>
             {session.mode === "daily" && (
-              <button type="button" className="ghost" onClick={() => setScreen("leaderboard")} data-testid="summary-leaderboard">
-                Leaderboard
-              </button>
+              <aside className="home-board" data-testid="summary-leaderboard-panel">
+                <Leaderboard
+                  today={session.dateStamp}
+                  bodyId={session.bodyId}
+                  displayName={displayName}
+                  highlightScore={boardScore}
+                  refreshKey={boardRefresh}
+                />
+              </aside>
             )}
-            <button type="button" className="ghost" onClick={copyShare} data-testid="share-result">
-              {copied ? "Copied" : session.mode === "daily" ? "Copy result" : "Share result"}
-            </button>
           </div>
         </main>
       )}

@@ -9,10 +9,18 @@ type Props = {
   bodyId: BodyId;
   displayName: string;
   highlightScore?: number | null;
+  refreshKey?: number;
   onClose?: () => void;
 };
 
-export function Leaderboard({ today, bodyId, displayName, highlightScore, onClose }: Props) {
+export function Leaderboard({
+  today,
+  bodyId,
+  displayName,
+  highlightScore,
+  refreshKey = 0,
+  onClose,
+}: Props) {
   const dates = recentUtcDates(today, 7);
   const [date, setDate] = useState(today);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -36,7 +44,7 @@ export function Leaderboard({ today, bodyId, displayName, highlightScore, onClos
     return () => {
       cancelled = true;
     };
-  }, [bodyId, date]);
+  }, [bodyId, date, refreshKey]);
 
   return (
     <section className="panel leaderboard" data-testid="leaderboard">
