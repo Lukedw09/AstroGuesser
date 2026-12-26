@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "astroguesser",
-      "database_id": "00000000-0000-0000-0000-000000000001",
+      "database_id": "9f595819-5732-4737-8381-b94e992b0f06",
       "migrations_dir": "migrations"
     }
   ],
