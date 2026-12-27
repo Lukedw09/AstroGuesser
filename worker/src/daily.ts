@@ -90,10 +90,12 @@ export async function submitDaily(request: Request, env: Env): Promise<Response>
     .first<LeaderboardRow>();
 
   if (existing) {
+    const rank = await dailyRank(env, dateStamp, bodyId, existing.score, existing.submitted_at);
     return Response.json(
       {
         error: "This device already has an official score for today.",
         alreadySubmitted: true,
+        rank,
         entry: {
           displayName: existing.display_name,
           score: existing.score,
@@ -134,13 +136,7 @@ export async function submitDaily(request: Request, env: Env): Promise<Response>
     throw error;
   }
 
-  const rankRow = await env.DB.prepare(
-    `SELECT COUNT(*) AS better
-     FROM daily_scores
-     WHERE date_stamp = ? AND body_id = ? AND (score > ? OR (score = ? AND submitted_at < ?))`,
-  )
-    .bind(dateStamp, bodyId, verified.result.total, verified.result.total, submittedAt)
-    .first<{ better: number }>();
+  const rank = await dailyRank(env, dateStamp, bodyId, verified.result.total, submittedAt);
 
   return Response.json({
     ok: true,
@@ -148,8 +144,25 @@ export async function submitDaily(request: Request, env: Env): Promise<Response>
     bodyId,
     displayName: name.name,
     score: verified.result.total,
-    rank: (rankRow?.better ?? 0) + 1,
+    rank,
     submittedAt,
     rounds: verified.result.rounds,
   });
+}
+
+async function dailyRank(
+  env: Env,
+  dateStamp: string,
+  bodyId: BodyId,
+  score: number,
+  submittedAt: string,
+): Promise<number> {
+  const rankRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS better
+     FROM daily_scores
+     WHERE date_stamp = ? AND body_id = ? AND (score > ? OR (score = ? AND submitted_at < ?))`,
+  )
+    .bind(dateStamp, bodyId, score, score, submittedAt)
+    .first<{ better: number }>();
+  return (rankRow?.better ?? 0) + 1;
 }

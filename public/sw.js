@@ -1,10 +1,11 @@
-const CACHE_VERSION = "astroguesser-shell-v1";
+const CACHE_VERSION = "astroguesser-shell-v2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const PRECACHE_URLS = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
+  "/favicon.svg",
   "/favicon-32x32.png",
   "/apple-touch-icon.png",
   "/icon-192.png",

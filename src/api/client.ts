@@ -65,7 +65,7 @@ export async function submitDailyScore(payload: {
   guesses: Array<{ lon: number; lat: number } | null>;
 }): Promise<
   | { ok: true; score: number; rank: number; displayName: string }
-  | { ok: false; error: string; alreadySubmitted?: boolean; score?: number }
+  | { ok: false; error: string; alreadySubmitted?: boolean; score?: number; rank?: number }
 > {
   try {
     const response = await fetch(apiUrl("/api/daily/submit"), {
@@ -76,10 +76,12 @@ export async function submitDailyScore(payload: {
     const data = await parseJson(response);
     if (response.status === 409) {
       const entry = data.entry as { score?: number } | undefined;
+      const rank = Number(data.rank ?? 0);
       return {
         ok: false,
         alreadySubmitted: true,
         score: entry?.score,
+        rank: rank > 0 ? rank : undefined,
         error: String(data.error ?? "Already submitted today."),
       };
     }
