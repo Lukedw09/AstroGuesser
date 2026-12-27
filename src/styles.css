@@ -67,7 +67,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.logo { width: 36px; height: 36px; display: block; }
+.logo {
+  width: 36px;
+  height: 36px;
+  display: block;
+  border-radius: 8px;
+}
 
 .kicker {
   margin: 0;
@@ -122,6 +127,48 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .summary-main { min-width: 0; }
 .leaderboard { min-width: 0; }
 .leaderboard select { width: 100%; max-width: 100%; }
+.leaderboard:focus { outline: none; }
+.leaderboard.is-revealed {
+  box-shadow: 0 0 0 2px var(--blue), 0 0 0 1px rgba(120, 200, 248, 0.06), 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+.share-wrap { position: relative; }
+.share-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 12;
+  min-width: 208px;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 28px - var(--sal) - var(--sar)));
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+}
+.share-menu.below {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+.share-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+.share-item:hover,
+.share-item:focus-visible {
+  background: rgba(84, 156, 168, 0.18);
+}
 .board-list .who { overflow-wrap: anywhere; }
 
 .brand {

@@ -66,6 +66,10 @@ describe("PWA manifest and icons", () => {
     expect(html).toContain('rel="manifest" href="/manifest.webmanifest"');
     expect(html).toContain('rel="apple-touch-icon" href="/apple-touch-icon.png"');
     expect(html).toContain('href="/favicon-32x32.png"');
+    expect(html).toContain('href="/favicon.svg"');
+    const favicon = readFileSync(resolve(ROOT, "public/favicon.svg"), "utf8");
+    expect(favicon).toContain("#7aeffc");
+    expect(favicon).not.toContain("#f8f090");
   });
 });
 

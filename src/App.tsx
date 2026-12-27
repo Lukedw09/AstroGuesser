@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getBody, PLAYABLE_BODIES } from "./bodies";
 import type { BodyId, Difficulty, Landmark, LonLat } from "./bodies/types";
-import { checkApiHealth, createRoom, lookupRoom, submitDailyScore } from "./api/client";
+import { checkApiHealth, createRoom, fetchLeaderboard, lookupRoom, submitDailyScore } from "./api/client";
 import { BodyIcon } from "./components/BodyIcon";
 import { HowToPlay } from "./components/HowToPlay";
 import { Leaderboard } from "./components/Leaderboard";
+import { ShareMenu } from "./components/ShareMenu";
 import { Starfield } from "./components/Starfield";
 import { loadBodyId, saveBodyId } from "./engine/bodyPref";
 import { shouldShowHowToPlay } from "./engine/howto";
@@ -15,7 +16,9 @@ import { sanitizeRoomCode } from "../shared/names";
 import { hashString } from "./engine/rng";
 import { buildRoundView, pickClassicLandmarks, type RoundView } from "./engine/rounds";
 import { scoreDistance } from "./engine/scoring";
+import { revealLeaderboardPanel } from "./engine/leaderboardReveal";
 import { buildShareText } from "./engine/share";
+import type { ScoreCardInput } from "./engine/scoreCard";
 import {
   dailyCompletedToday,
   loadStats,
@@ -69,15 +72,7 @@ const TIMER_OPTIONS: { value: TimerChoice; label: string }[] = [
 ];
 
 function Logo() {
-  return (
-    <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="18" fill="none" stroke="#78c8f8" strokeWidth="1.6" />
-      <circle cx="32" cy="32" r="11.5" fill="none" stroke="#549ca8" strokeWidth="1.2" />
-      <circle cx="32" cy="32" r="3.2" fill="#f8f090" />
-      <path d="M32 8v8M32 48v8M8 32h8M48 32h8" stroke="#cccca8" strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="44.5" cy="20.5" r="2.1" fill="#fcfcfc" />
-    </svg>
-  );
+  return <img className="logo" src="/icon-192.png" alt="" width={36} height={36} />;
 }
 
 function roomFromUrl(): string {
@@ -110,7 +105,7 @@ export function App() {
   const [zoom, setZoom] = useState(5);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [boardModalOpen, setBoardModalOpen] = useState(false);
   const [displayName, setDisplayName] = useState(() =>
     typeof localStorage === "undefined" ? "" : loadDisplayName(),
   );
@@ -120,6 +115,7 @@ export function App() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [boardNote, setBoardNote] = useState<string | null>(null);
   const [boardScore, setBoardScore] = useState<number | null>(null);
+  const [boardRank, setBoardRank] = useState<number | null>(null);
   const [boardRefresh, setBoardRefresh] = useState(0);
   const [mpError, setMpError] = useState<string | null>(null);
   const guessRef = useRef<LonLat | null>(null);
@@ -194,8 +190,10 @@ export function App() {
       setZoom(views[0].spec.startZoom);
       setMapExpanded(false);
       setTimeLeft(timer || null);
-      setCopied(false);
       setBoardNote(null);
+      setBoardScore(null);
+      setBoardRank(null);
+      setBoardModalOpen(false);
       setScreen("play");
     },
     [body, dateStamp, difficulty, timer],
@@ -236,12 +234,25 @@ export function App() {
       });
       if (result.ok) {
         setBoardScore(result.score);
+        setBoardRank(result.rank > 0 ? result.rank : null);
         setBoardNote(`Posted ${formatScore(result.score)} as ${result.displayName} · rank ${result.rank}`);
         setBoardRefresh((value) => value + 1);
         return;
       }
       if (result.alreadySubmitted) {
-        setBoardScore(result.score ?? total);
+        const score = result.score ?? total;
+        setBoardScore(score);
+        if (result.rank && result.rank > 0) {
+          setBoardRank(result.rank);
+        } else {
+          const board = await fetchLeaderboard(finished.dateStamp, finished.bodyId);
+          if (board.ok) {
+            const mine = board.entries.find(
+              (entry) => entry.displayName === name && entry.score === score,
+            );
+            setBoardRank(mine?.rank ?? null);
+          }
+        }
         setBoardNote(result.error);
         setBoardRefresh((value) => value + 1);
         return;
@@ -307,32 +318,47 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [advance, guess, screen, submitGuess]);
 
+  const shareBodyName = (session?.bodyId ?? bodyId) === "mars" ? "Mars" : "Moon";
   const shareText = useMemo(() => {
     if (!session) return "";
     return buildShareText({
-      title: `${session.bodyId === "mars" ? "Mars" : "Moon"} ${session.mode === "daily" ? "Daily" : "Classic"}`,
+      bodyName: shareBodyName,
+      mode: session.mode,
       dateStamp: session.mode === "daily" ? session.dateStamp : undefined,
       difficulty: session.difficulty,
       rounds: session.results,
       total: totalScore,
       maxTotal,
+      rank: session.mode === "daily" ? boardRank : null,
     });
-  }, [maxTotal, session, totalScore]);
+  }, [boardRank, maxTotal, session, shareBodyName, totalScore]);
 
-  const copyShare = async () => {
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
+  const scoreCard = useMemo<ScoreCardInput | null>(() => {
+    if (!session) return null;
+    return {
+      bodyName: shareBodyName,
+      mode: session.mode,
+      dateStamp: session.mode === "daily" ? session.dateStamp : undefined,
+      difficulty: session.mode === "classic" ? session.difficulty : undefined,
+      total: totalScore,
+      maxTotal,
+      rank: session.mode === "daily" ? boardRank : null,
+      rounds: session.results.map((result) => ({
+        name: result.landmark.name,
+        distanceKm: result.distanceKm,
+        score: result.score,
+      })),
+    };
+  }, [boardRank, maxTotal, session, shareBodyName, totalScore]);
 
   const revealLeaderboard = () => {
-    document.querySelector('[data-testid="leaderboard"]')?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="leaderboard"]'));
+    const panel = panels.find((node) => node.getClientRects().length > 0) ?? panels[0] ?? null;
+    if (revealLeaderboardPanel(panel)) {
+      setBoardModalOpen(false);
+      return;
+    }
+    setBoardModalOpen(true);
   };
 
   const enterRoom = (code: string) => {
@@ -434,6 +460,30 @@ export function App() {
     <div className="app" data-screen={screen} data-testid="app">
       <Starfield dimmed={playing} />
       <HowToPlay open={howToOpen} onClose={() => setHowToOpen(false)} />
+      {boardModalOpen && (
+        <div
+          className="modal-backdrop"
+          data-testid="leaderboard-modal"
+          onClick={() => setBoardModalOpen(false)}
+        >
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Daily leaderboard"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Leaderboard
+              today={session?.dateStamp ?? dateStamp}
+              bodyId={session?.bodyId ?? bodyId}
+              displayName={displayName}
+              highlightScore={boardScore}
+              refreshKey={boardRefresh}
+              onClose={() => setBoardModalOpen(false)}
+            />
+          </div>
+        </div>
+      )}
       {screen === "multiplayer" && roomCode && displayName && (
         <MultiplayerView
           code={roomCode}
@@ -889,17 +939,21 @@ export function App() {
                 ))}
               </ol>
               <div className="summary-actions">
-                <button type="button" className="primary" onClick={() => setScreen("start")} data-testid="play-again">
-                  Play again
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => setScreen("start")}
+                  aria-label="Home"
+                  data-testid="summary-home"
+                >
+                  Home
                 </button>
                 {session.mode === "daily" && (
                   <button type="button" className="ghost" onClick={revealLeaderboard} data-testid="summary-leaderboard">
                     Leaderboard
                   </button>
                 )}
-                <button type="button" className="ghost" onClick={copyShare} data-testid="share-result">
-                  {copied ? "Copied" : session.mode === "daily" ? "Copy result" : "Share result"}
-                </button>
+                {scoreCard && <ShareMenu shareText={shareText} scoreCard={scoreCard} />}
               </div>
             </div>
             {session.mode === "daily" && (

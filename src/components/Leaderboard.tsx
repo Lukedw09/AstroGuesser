@@ -47,7 +47,7 @@ export function Leaderboard({
   }, [bodyId, date, refreshKey]);
 
   return (
-    <section className="panel leaderboard" data-testid="leaderboard">
+    <section className="panel leaderboard" data-testid="leaderboard" tabIndex={-1}>
       <div className="panel-head">
         <div>
           <p className="kicker">Daily leaderboard · {bodyId === "mars" ? "Mars" : "Moon"}</p>
